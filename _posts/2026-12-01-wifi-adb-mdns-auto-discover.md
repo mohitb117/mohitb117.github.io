@@ -126,3 +126,5 @@ adb kill-server && ADB_MDNS_OPENSCREEN=0 adb start-server
 ---
 
 > **How This Post Happened (Thank the AI Agents):** Full transparency—I didn't go looking up mDNS RFCs on a Tuesday night. I've been having a blast building side-project Android apps with AI coding agents over Wi-Fi ADB, and when my phone locked and dropped off Android Studio, I noticed the agent casually reconnecting to it anyway. Curious, I scrolled back through the agent's stream-of-consciousness logs, spotted it poking macOS Bonjour + `dns-sd` to sniff out `_adb-tls-connect._tcp`, and thought, *"Wait, that is way too cool to keep buried in a terminal transcript."* So here it is—hope it saves you a few trips to Developer Options too!
+>
+> *Also cross-posted on [LinkedIn](https://www.linkedin.com/pulse/stop-re-typing-wi-fi-adb-ports-auto-discover-your-android-bhalla-9vnmf/) — feel free to share your own ADB or AI workflow tricks in the comments there!*
