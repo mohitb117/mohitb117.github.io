@@ -75,42 +75,32 @@ adb connect 192.168.1.198:32975
 
 ## The One-Liner Zsh Function (`adb-wifi`)
 
-Drop this in your `~/.zshrc` so reconnecting takes one command and zero phone-unlocking (parameters are passed via `sys.argv` so untrusted mDNS strings are never interpolated into shell/Python code):
+Drop this in your `~/.zshrc` so reconnecting takes one command and zero phone-unlocking:
 
 ```bash
 adb-wifi() {
-  local instance host_port host port ip
-  instance=$(python3 -c '
-import subprocess, re
-p = subprocess.Popen(["dns-sd", "-B", "_adb-tls-connect._tcp", "local."], stdout=subprocess.PIPE, text=True)
-for line in p.stdout:
-    m = re.search(r"_adb-tls-connect\._tcp\.\s+(\S+)", line)
-    if m:
-        print(m.group(1)); p.terminate(); break
-')
-  [ -z "$instance" ] && echo "No Wireless Debugging device found via mDNS." && return 1
+  python3 - <<'EOF'
+import re, subprocess
 
-  host_port=$(python3 -c '
-import subprocess, re, sys
-p = subprocess.Popen(["dns-sd", "-L", sys.argv[1], "_adb-tls-connect._tcp", "local."], stdout=subprocess.PIPE, text=True)
-for line in p.stdout:
-    m = re.search(r"can be reached at (\S+):(\d+)", line)
-    if m:
-        print(m.group(1).rstrip("."), m.group(2)); p.terminate(); break
-' "$instance")
-  host=${host_port% *}
-  port=${host_port#* }
+def first_match(cmd, pattern):
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True)
+    for line in p.stdout:
+        if m := re.search(pattern, line):
+            p.terminate()
+            return m.groups()
+    p.terminate()
+    return None
 
-  ip=$(python3 -c '
-import subprocess, re, sys
-p = subprocess.Popen(["dns-sd", "-G", "v4", sys.argv[1]], stdout=subprocess.PIPE, text=True)
-for line in p.stdout:
-    m = re.search(r"(\d+\.\d+\.\d+\.\d+)", line)
-    if m:
-        print(m.group(1)); p.terminate(); break
-' "$host")
-  echo "Connecting to $ip:$port..."
-  adb connect "$ip:$port"
+svc = first_match(["dns-sd", "-B", "_adb-tls-connect._tcp", "local."], r"_adb-tls-connect\._tcp\.\s+(\S+)")
+if not svc:
+    raise SystemExit("No Wireless Debugging device found via mDNS.")
+
+host, port = first_match(["dns-sd", "-L", svc[0], "_adb-tls-connect._tcp", "local."], r"can be reached at (\S+):(\d+)")
+(ip,) = first_match(["dns-sd", "-G", "v4", host.rstrip(".")], r"(\d+\.\d+\.\d+\.\d+)")
+
+print(f"Connecting to {ip}:{port}...")
+subprocess.run(["adb", "connect", f"{ip}:{port}"])
+EOF
 }
 ```
 
@@ -123,7 +113,7 @@ Is auto-discovering ADB over mDNS safe? **Yes on trusted home/office networks, w
 1. **What mDNS exposes on the LAN:** Multicast DNS (`224.0.0.251:5353`) is unencrypted broadcast/multicast traffic. Anyone on the same Wi-Fi subnet can see your phone's advertised instance name (`adb-<serial>-<rand>`), device model, API level, and current port. Turn **Wireless debugging** off when you're on airport/coffee-shop Wi-Fi.
 2. **Why `adb connect` is still protected:** Android 11+ Wireless Debugging (`_adb-tls-connect._tcp`) uses **mutual TLS (mTLS)** backed by the RSA keypair (`~/.android/adbkey`) you explicitly paired. Even if someone on the same network sees the port—or spoofs an mDNS record to point `adb connect` at their own machine—they cannot execute ADB commands without your paired private key.
 3. **Avoid `adb tcpip 5555` on untrusted networks:** The legacy `adb tcpip 5555` fallback skips TLS pairing and leaves port `5555` listening on Wi-Fi until reboot. Keep that strictly for trusted private networks.
-4. **Safe script handling:** Because mDNS hostnames and TXT records come from the network, always pass them as arguments (`sys.argv`) rather than interpolating them into shell commands.
+4. **Safe script handling:** Because mDNS hostnames and TXT records come from the network, pass them as list arguments to `subprocess` (never via `shell=True` or shell string interpolation).
 
 ## Bonus Tip
 
