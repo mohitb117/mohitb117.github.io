@@ -132,3 +132,7 @@ If `adb mdns services` is consistently blank on macOS, restart the ADB server us
 ```bash
 adb kill-server && ADB_MDNS_OPENSCREEN=0 adb start-server
 ```
+
+---
+
+> **Built with AI Agents:** Fun fact—this exact mDNS/Bonjour discovery trick was surfaced by an AI coding agent while troubleshooting a dropped Wi-Fi ADB connection mid-build on a side-project Android app. Having AI agents in the loop—handling the tedious plumbing, debugging Wireless Debugging quirks, and iterating straight onto a phone over Wi-Fi—has made building personal apps on the side dramatically faster, more productive, and genuinely fun.
