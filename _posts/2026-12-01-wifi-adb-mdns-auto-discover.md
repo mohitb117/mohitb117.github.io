@@ -135,4 +135,4 @@ adb kill-server && ADB_MDNS_OPENSCREEN=0 adb start-server
 
 ---
 
-> **Built with AI Agents:** Fun fact—this exact mDNS/Bonjour discovery trick was surfaced by an AI coding agent while troubleshooting a dropped Wi-Fi ADB connection mid-build on a side-project Android app. Having AI agents in the loop—handling the tedious plumbing, debugging Wireless Debugging quirks, and iterating straight onto a phone over Wi-Fi—has made building personal apps on the side dramatically faster, more productive, and genuinely fun.
+> **How This Post Happened (Thank the AI Agents):** Full transparency—I didn't go looking up mDNS RFCs on a Tuesday night. I've been having a blast building side-project Android apps with AI coding agents over Wi-Fi ADB, and when my phone locked and dropped off Android Studio, I noticed the agent casually reconnecting to it anyway. Curious, I scrolled back through the agent's stream-of-consciousness logs, spotted it poking macOS Bonjour + `dns-sd` to sniff out `_adb-tls-connect._tcp`, and thought, *"Wait, that is way too cool to keep buried in a terminal transcript."* So here it is—hope it saves you a few trips to Developer Options too!
