@@ -18,63 +18,23 @@ Here is the trick: **your phone is already broadcasting its current IP and rando
 
 When you enable Wireless Debugging on Android 11+, the phone's mDNS responder advertises its TLS endpoint on the local Wi-Fi multicast group (`224.0.0.251:5353`). On macOS, `mDNSResponder` (queried via `dns-sd`) caches those records even if ADB's own discovery daemon (`openscreen`) missed them:
 
-<div style="margin: 1.5rem 0; overflow-x: auto;">
-<svg viewBox="0 0 760 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="End-to-end mDNS and Bonjour Wi-Fi ADB discovery flow" style="width: 100%; max-width: 760px; height: auto; font-family: system-ui, -apple-system, sans-serif;">
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
-    </marker>
-    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#16a34a"/>
-    </marker>
-  </defs>
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Phone as Android Phone (adbd TLS + mDNS)
+    participant Bonjour as macOS Bonjour (mDNSResponder / dns-sd)
+    participant ADB as Mac Terminal / ADB (mTLS)
 
-  <!-- Actors -->
-  <rect x="20" y="16" width="190" height="48" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
-  <text x="115" y="38" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Android Phone</text>
-  <text x="115" y="54" text-anchor="middle" fill="#94a3b8" font-size="11">adbd (TLS) + mDNS</text>
-
-  <rect x="285" y="16" width="190" height="48" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
-  <text x="380" y="38" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">macOS Bonjour</text>
-  <text x="380" y="54" text-anchor="middle" fill="#94a3b8" font-size="11">mDNSResponder / dns-sd</text>
-
-  <rect x="550" y="16" width="190" height="48" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
-  <text x="645" y="38" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">Mac Terminal / ADB</text>
-  <text x="645" y="54" text-anchor="middle" fill="#94a3b8" font-size="11">adb connect (mTLS)</text>
-
-  <!-- Lifelines -->
-  <line x1="115" y1="64" x2="115" y2="340" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5,5"/>
-  <line x1="380" y1="64" x2="380" y2="340" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5,5"/>
-  <line x1="645" y1="64" x2="645" y2="340" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5,5"/>
-
-  <!-- Step 1: Phone advertises -->
-  <line x1="115" y1="100" x2="375" y2="100" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow)"/>
-  <rect x="135" y="76" width="225" height="20" rx="4" fill="#eff6ff"/>
-  <text x="247" y="90" text-anchor="middle" fill="#1e3a8a" font-size="11" font-weight="600">1. Multicast _adb-tls-connect._tcp (5353)</text>
-
-  <!-- Step 2: Browse -->
-  <line x1="645" y1="145" x2="385" y2="145" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow)"/>
-  <rect x="415" y="121" width="205" height="20" rx="4" fill="#eff6ff"/>
-  <text x="517" y="135" text-anchor="middle" fill="#1e3a8a" font-size="11" font-weight="600">2. dns-sd -B → instance name</text>
-
-  <!-- Step 3: Lookup SRV/TXT -->
-  <line x1="645" y1="190" x2="385" y2="190" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow)"/>
-  <rect x="405" y="166" width="225" height="20" rx="4" fill="#eff6ff"/>
-  <text x="517" y="180" text-anchor="middle" fill="#1e3a8a" font-size="11" font-weight="600">3. dns-sd -L → host.local. : PORT</text>
-
-  <!-- Step 4: Resolve A record -->
-  <line x1="645" y1="235" x2="385" y2="235" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow)"/>
-  <rect x="415" y="211" width="205" height="20" rx="4" fill="#eff6ff"/>
-  <text x="517" y="225" text-anchor="middle" fill="#1e3a8a" font-size="11" font-weight="600">4. dns-sd -G v4 → 192.168.x.x</text>
-
-  <!-- Step 5: Direct mTLS ADB -->
-  <line x1="645" y1="290" x2="120" y2="290" stroke="#16a34a" stroke-width="2.5" marker-end="url(#arrow-green)"/>
-  <rect x="215" y="264" width="330" height="22" rx="4" fill="#dcfce7"/>
-  <text x="380" y="279" text-anchor="middle" fill="#14532d" font-size="11.5" font-weight="700">5. adb connect 192.168.x.x:PORT (mTLS w/ paired key)</text>
-
-  <text x="380" y="325" text-anchor="middle" fill="#64748b" font-size="11">All discovery stays on local Wi-Fi; ADB commands require your paired RSA keypair.</text>
-</svg>
-</div>
+    Phone-->>Bonjour: Multicast _adb-tls-connect._tcp.local. (UDP 224.0.0.251:5353)
+    ADB->>Bonjour: dns-sd -B _adb-tls-connect._tcp local.
+    Bonjour-->>ADB: Instance name (e.g. adb-RFCX80FBB1X-A6BjoN)
+    ADB->>Bonjour: dns-sd -L "<instance>" _adb-tls-connect._tcp local.
+    Bonjour-->>ADB: Hostname + random port (Android_Z61SKBZC.local.:32975)
+    ADB->>Bonjour: dns-sd -G v4 Android_Z61SKBZC.local
+    Bonjour-->>ADB: IPv4 address (192.168.1.198)
+    ADB->>Phone: adb connect 192.168.1.198:32975 (mTLS w/ paired RSA key)
+    Phone-->>ADB: Connected!
+```
 
 ## Step 1: Find Your Device on the Network
 
