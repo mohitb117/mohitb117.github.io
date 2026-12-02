@@ -5,6 +5,7 @@ date: 2026-12-01
 author: Mohit Bhalla
 description: "When Android Studio drops Wireless Debugging after you lock your phone, use macOS Bonjour mDNS (_adb-tls-connect._tcp) to find your device's IP and random port in seconds."
 tags: ["Android", "ADB", "macOS", "Developer Tools", "Productivity"]
+image: /images/post-wifi-adb-mdns.jpg
 permalink: /blog/wifi-adb-mdns-auto-discover/
 ---
 
